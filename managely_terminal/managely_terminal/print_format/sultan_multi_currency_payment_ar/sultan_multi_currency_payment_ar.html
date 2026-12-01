@@ -22,9 +22,6 @@ html, body, .print-format {
     direction: rtl;
     text-align: right;
 }
-body {
-    padding-bottom: 12mm;
-}
 .header-table {
     width: 100%;
     border-collapse: collapse;
@@ -146,6 +143,7 @@ body {
     left: 0;
     right: 0;
     width: 100%;
+    background: #ffffff;
 }
 .footer-table {
     width: 100%;
@@ -157,9 +155,25 @@ body {
     direction: ltr !important;
 }
 
+
+.page-layout-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.page-layout-table > tfoot { display: table-footer-group; }
+.footer-spacer { height: 16mm; }
+.items-table thead { display: table-header-group; }
+.items-table tr, .totals-table, .bottom-table, .signatures-table, .remarks-block {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+}
 </style>
 </head>
 <body>
+<table class="page-layout-table">
+<tbody>
+<tr>
+    <td>
 <table class="header-table" style="direction: ltr !important;">
 <tr>
     <td style="vertical-align: top; width: 55%; text-align: left;">
@@ -305,6 +319,16 @@ body {
     </td>
 </tr>
 </table>
+    </td>
+</tr>
+</tbody>
+<tfoot>
+    <tr>
+        <td><div class="footer-spacer">&nbsp;</div></td>
+    </tr>
+</tfoot>
+</table>
+
 
 <div class="footer-wrap" style="direction: ltr !important;">
 <table class="footer-table" style="direction: ltr !important;">
