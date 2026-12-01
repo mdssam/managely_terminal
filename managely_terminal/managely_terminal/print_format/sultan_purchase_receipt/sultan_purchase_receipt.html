@@ -151,6 +151,7 @@ html, body { margin: 0; padding: 0; }
 @media print {
     .print-format { margin: 0 !important; padding: 0 !important; }
 }
+body:not([onload="subst()"]) #footer-html { display: none !important; }
 body[onload="subst()"] { padding: 3mm 0 2mm !important; }
 body[onload="subst()"] .print-format { margin: 0 !important; padding: 0 !important; }
 </style>
