@@ -728,6 +728,13 @@ def ensure_pos_profile_fields():
 			"description": "Account where POS discounts will be booked"
 		},
 		{
+			"fieldname": "custom_pos_suspense_account",
+			"label": "POS Suspense Account",
+			"fieldtype": "Link",
+			"options": "Account",
+			"description": "Suspense/offset account for POS Cash In/Out, Opening Differences, and Closing Differences (allows Balance Sheet accounts)"
+		},
+		{
 			"fieldname": "custom_allow_loyalty_points",
 			"label": "Allow Loyalty Points",
 			"fieldtype": "Check",

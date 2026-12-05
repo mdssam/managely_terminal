@@ -241,22 +241,18 @@ def create_cash_transaction_from_pos(pos_session, amount, mode_of_payment,
     cash_currency = frappe.db.get_value("Account", cash_account, "account_currency") or company_currency
 
     # Offset account
-    account = None
-    if frappe.utils.cint(is_delivery_payout) and pos_profile:
-        account = frappe.db.get_value("POS Profile", pos_profile, "custom_delivery_charge_account")
-    if not account and pos_profile:
-        account = frappe.db.get_value("POS Profile", pos_profile, "write_off_account")
-    if not account:
-        account = frappe.get_cached_value("Company", company, "write_off_account")
-    if not account and pos_profile:
-        account = frappe.db.get_value("POS Profile", pos_profile, "custom_delivery_charge_account")
-    if not account:
-        frappe.throw(_(
-            "Please configure 'Write Off Account' or 'Delivery Charge Account' in POS Profile {0} or Company {1}."
-        ).format(pos_profile, company))
+    from managely_terminal.managely_terminal.api.erpnext_cash_transaction import (
+        get_exchange_rate_for_cash_io,
+        resolve_pos_suspense_account,
+    )
+    account = resolve_pos_suspense_account(
+        pos_profile,
+        company,
+        is_delivery_tx=bool(frappe.utils.cint(is_delivery_payout)),
+        allow_delivery_fallback=True,
+    )
     offset_currency = frappe.db.get_value("Account", account, "account_currency") or company_currency
 
-    from managely_terminal.managely_terminal.api.erpnext_cash_transaction import get_exchange_rate_for_cash_io
     rate_cash = get_exchange_rate_for_cash_io(pos_profile, cash_currency, company_currency)
     rate_offset = get_exchange_rate_for_cash_io(pos_profile, offset_currency, company_currency)
 
@@ -443,13 +439,16 @@ def on_pos_closing_entry_submit(doc, method=None):
             continue
         # Always track closing differences regardless of track_opening setting
 
-        write_off_account = frappe.db.get_value("POS Profile", doc.pos_profile, "write_off_account")
-        if not write_off_account:
-            write_off_account = frappe.get_cached_value("Company", doc.company, "write_off_account")
-        if not write_off_account:
-            frappe.throw(_(
-                "Please configure 'Write Off Account' in POS Profile {0} or Company {1}."
-            ).format(doc.pos_profile, doc.company))
+        from managely_terminal.managely_terminal.api.erpnext_cash_transaction import (
+            get_exchange_rate_for_cash_io,
+            resolve_pos_suspense_account,
+        )
+        write_off_account = resolve_pos_suspense_account(
+            doc.pos_profile,
+            doc.company,
+            is_delivery_tx=False,
+            allow_delivery_fallback=False,
+        )
         employee = None
         if doc.pos_opening_entry:
             employee = frappe.db.get_value("POS Opening Entry", doc.pos_opening_entry, "custom_employee")
@@ -464,7 +463,6 @@ def on_pos_closing_entry_submit(doc, method=None):
             frappe.db.get_value("Account", cash_account, "account_currency")
             or company_currency
         )
-        from managely_terminal.managely_terminal.api.erpnext_cash_transaction import get_exchange_rate_for_cash_io
         rate_cash = get_exchange_rate_for_cash_io(doc.pos_profile, cash_currency, company_currency)
 
         base_difference = flt(row.difference) * rate_cash

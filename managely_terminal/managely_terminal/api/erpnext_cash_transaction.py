@@ -133,6 +133,44 @@ def create_cash_transaction(transaction_type, amount, description="",
         return {"success": False, "error": str(e)}
 
 
+def resolve_pos_suspense_account(
+    pos_profile,
+    company,
+    is_delivery_tx=False,
+    allow_delivery_fallback=True,
+):
+    """Resolve the offset/suspense account for POS cash transactions and shift differences.
+
+    Prefers ``POS Profile.custom_pos_suspense_account`` (which allows Balance Sheet
+    accounts) before falling back to ``POS Profile.write_off_account`` or
+    ``Company.write_off_account``.
+    """
+    offset_account = None
+    if is_delivery_tx and pos_profile:
+        offset_account = frappe.db.get_value(
+            "POS Profile", pos_profile, "custom_delivery_charge_account"
+        )
+    if not offset_account and pos_profile:
+        offset_account = frappe.db.get_value(
+            "POS Profile", pos_profile, "custom_pos_suspense_account"
+        )
+    if not offset_account and pos_profile:
+        offset_account = frappe.db.get_value(
+            "POS Profile", pos_profile, "write_off_account"
+        )
+    if not offset_account and company:
+        offset_account = frappe.get_cached_value("Company", company, "write_off_account")
+    if not offset_account and allow_delivery_fallback and pos_profile:
+        offset_account = frappe.db.get_value(
+            "POS Profile", pos_profile, "custom_delivery_charge_account"
+        )
+    if not offset_account:
+        frappe.throw(_(
+            "Please configure 'POS Suspense Account' or 'Write Off Account' in POS Profile '{0}' or Company '{1}'."
+        ).format(pos_profile, company))
+    return offset_account
+
+
 def _create_cash_transaction(pos_session, amount, mode_of_payment,
                                     description, transaction_type, employee=None):
     """Insert and submit a Managely POS Cash Transaction + Journal Entry.
@@ -157,21 +195,11 @@ def _create_cash_transaction(pos_session, amount, mode_of_payment,
             "Go to Mode of Payment → {0} and add an account row for company {1}."
         ).format(mode_of_payment, company))
 
-    # Offset account — POS Profile delivery charge account (if delivery payout), write-off account, or company write-off account
+    # Offset account — delivery charge account (if delivery payout), POS suspense account, or write-off fallback
     is_delivery_tx = any(k in (description or "").lower() for k in ["توصيل", "delivery", "سائق", "driver"])
-    offset_account = None
-    if is_delivery_tx and pos_profile:
-        offset_account = frappe.db.get_value("POS Profile", pos_profile, "custom_delivery_charge_account")
-    if not offset_account and pos_profile:
-        offset_account = frappe.db.get_value("POS Profile", pos_profile, "write_off_account")
-    if not offset_account:
-        offset_account = frappe.get_cached_value("Company", company, "write_off_account")
-    if not offset_account and pos_profile:
-        offset_account = frappe.db.get_value("POS Profile", pos_profile, "custom_delivery_charge_account")
-    if not offset_account:
-        frappe.throw(_(
-            "Please configure 'Write Off Account' or 'Delivery Charge Account' in POS Profile '{0}' or Company '{1}'."
-        ).format(pos_profile, company))
+    offset_account = resolve_pos_suspense_account(
+        pos_profile, company, is_delivery_tx=is_delivery_tx, allow_delivery_fallback=True
+    )
 
     now_date = nowdate()
     now_time = nowtime()
